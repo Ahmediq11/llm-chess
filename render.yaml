@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: llm-chess
+    runtime: node
+    plan: free
+    buildCommand: "echo no build needed"
+    startCommand: node server.js
+    healthCheckPath: /api/config
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: HOSTED
+        value: "1"

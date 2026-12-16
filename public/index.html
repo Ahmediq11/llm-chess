@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>شطرنج النماذج — LLM Chess</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♞</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">♞ <span>شطرنج النماذج</span> <small>LLM Chess Arena</small></div>
+  <div class="conn">
+    <span class="ollama-only"><span id="ollamaDot" class="dot"></span> Ollama</span>
+    <span id="orDot" class="dot"></span> OpenRouter
+  </div>
+</header>
+
+<main class="layout">
+  <!-- Left: setup -->
+  <aside class="panel setup">
+    <h2>إعداد المباراة</h2>
+
+    <div class="presets">
+      <button data-preset="pvp">لاعب ضد لاعب</button>
+      <button data-preset="ollama" class="ollama-only">لاعب ضد Ollama</button>
+      <button data-preset="openrouter">لاعب ضد OpenRouter</button>
+      <button data-preset="aivai">نموذج ضد نموذج</button>
+    </div>
+
+    <div class="side" data-side="w">
+      <div class="side-title"><span class="chip white"></span> الأبيض</div>
+      <select class="ptype">
+        <option value="human">لاعب بشري</option>
+        <option value="ollama">نموذج محلي (Ollama)</option>
+        <option value="openrouter">نموذج API (OpenRouter)</option>
+      </select>
+      <div class="model-slot"></div>
+    </div>
+
+    <div class="side" data-side="b">
+      <div class="side-title"><span class="chip black"></span> الأسود</div>
+      <select class="ptype">
+        <option value="human">لاعب بشري</option>
+        <option value="ollama">نموذج محلي (Ollama)</option>
+        <option value="openrouter">نموذج API (OpenRouter)</option>
+      </select>
+      <div class="model-slot"></div>
+    </div>
+
+    <button id="newGame" class="big">↺ مباراة جديدة</button>
+
+    <details class="box" id="ollamaBox" open>
+      <summary>🦙 Ollama — النماذج المحلية</summary>
+      <div class="row">
+        <button id="ollamaRefresh">↻ تحديث القائمة</button>
+        <span id="ollamaCount" class="muted"></span>
+      </div>
+      <ul id="ollamaList" class="model-list"></ul>
+      <label class="lbl">تحميل نموذج جديد (مثل: <code>qwen2.5:7b</code> أو <code>llama3.2</code>)</label>
+      <div class="row">
+        <input id="pullName" dir="ltr" placeholder="model:tag">
+        <button id="pullBtn">⬇ تحميل</button>
+      </div>
+      <div id="pullProgress" class="progress hidden"><div class="bar"></div><span class="ptext"></span></div>
+    </details>
+
+    <details class="box">
+      <summary>🌐 OpenRouter — النماذج المغلقة</summary>
+      <label class="lbl">مفتاح API (يُحفظ في هذا المتصفح فقط)</label>
+      <div class="row">
+        <input id="orKey" type="password" dir="ltr" placeholder="sk-or-v1-...">
+        <button id="orKeyToggle" title="إظهار/إخفاء">👁</button>
+      </div>
+      <div id="orKeyNote" class="muted small"></div>
+      <div class="row">
+        <button id="orLoad">↻ جلب قائمة النماذج</button>
+        <label class="check"><input type="checkbox" id="orFreeOnly"> المجانية فقط</label>
+      </div>
+      <div id="orCount" class="muted small"></div>
+    </details>
+
+    <details class="box">
+      <summary>⚙ إعدادات النماذج</summary>
+      <label class="lbl">درجة الحرارة (Temperature): <b id="tempVal">0.3</b></label>
+      <input id="temp" type="range" min="0" max="1.5" step="0.1" value="0.3">
+      <label class="lbl">عدد المحاولات عند نقلة غير قانونية</label>
+      <input id="retries" type="number" min="0" max="10" value="3">
+      <label class="lbl">المهلة القصوى للطلب (ثانية) — بعدها تُحسب محاولة فاشلة</label>
+      <input id="timeoutSec" type="number" min="5" max="1800" step="5" value="90">
+      <label class="lbl">أقصى عدد توكنز للرد max_tokens (0 = بلا حد)</label>
+      <input id="maxTokens" type="number" min="0" max="200000" step="256" value="4096">
+      <label class="lbl">مستوى التفكير Reasoning (نماذج OpenRouter)</label>
+      <select id="reasoning">
+        <option value="default">افتراضي النموذج</option>
+        <option value="none">إيقاف التفكير</option>
+        <option value="minimal">أدنى (minimal)</option>
+        <option value="low">منخفض (low)</option>
+        <option value="medium">متوسط (medium)</option>
+        <option value="high">عالي (high)</option>
+      </select>
+      <label class="lbl">تأخير بين نقلات النماذج (ms)</label>
+      <input id="delay" type="number" min="0" max="10000" step="100" value="700">
+      <label class="check"><input type="checkbox" id="giveLegal" checked> إعطاء النموذج قائمة النقلات القانونية</label>
+      <label class="check"><input type="checkbox" id="giveBoard" checked> إرسال رسم الرقعة (ASCII)</label>
+      <label class="check"><input type="checkbox" id="randomFallback" checked> نقلة عشوائية إذا فشل النموذج</label>
+    </details>
+  </aside>
+
+  <!-- Center: board -->
+  <section class="center">
+    <div class="player-bar top" id="barTop"></div>
+    <div class="board-wrap">
+      <div id="board" class="board" dir="ltr"></div>
+      <div id="thinking" class="thinking hidden"><div class="spinner"></div><span></span></div>
+    </div>
+    <div class="player-bar bottom" id="barBottom"></div>
+    <div id="status" class="status"></div>
+    <div class="controls">
+      <button id="startBtn" class="primary" title="بدء المباراة">▶ بدء المباراة</button>
+      <button id="undoBtn" title="تراجع">↶ تراجع</button>
+      <button id="flipBtn" title="قلب الرقعة">⇅ قلب</button>
+      <button id="pauseBtn" title="إيقاف/استئناف النماذج">⏸ إيقاف</button>
+      <button id="resignBtn" title="استسلام">🏳 استسلام</button>
+      <button id="pgnBtn">📋 PGN</button>
+      <button id="fenBtn">📋 FEN</button>
+    </div>
+  </section>
+
+  <!-- Right: moves & log -->
+  <aside class="panel info">
+    <h2>النقلات</h2>
+    <div id="moves" class="moves" dir="ltr"></div>
+    <h2>سجل النماذج</h2>
+    <div id="log" class="log"></div>
+  </aside>
+</main>
+
+<div id="promo" class="modal hidden">
+  <div class="modal-card">
+    <div>اختر قطعة الترقية</div>
+    <div class="promo-choices"></div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<datalist id="orModels"></datalist>
+<script src="chess.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
